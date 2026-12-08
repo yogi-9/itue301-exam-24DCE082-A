@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import { registerUser } from '../api/services';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -17,19 +18,10 @@ export default function RegisterPage() {
     setError('');
     setLoading(true);
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_URL}/api/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.message || 'Registration failed');
-        return;
-      }
+      await registerUser(form);
       navigate('/login');
-    } catch {
-      setError('Network error. Please try again.');
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }

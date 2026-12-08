@@ -17,6 +17,7 @@ export default function ParcelCard({
   charge,
   weight,
   onCancel,
+  busy,
 }) {
   const badgeColor = STATUS_COLORS[status] || '#6b7280';
 
@@ -53,10 +54,11 @@ export default function ParcelCard({
 
       {status === 'booked' && (
         <button
-          style={styles.cancelBtn}
+          style={busy ? { ...styles.cancelBtn, opacity: 0.6, cursor: 'default' } : styles.cancelBtn}
           onClick={() => onCancel && onCancel(trackingId)}
+          disabled={busy}
         >
-          Cancel Parcel
+          {busy ? 'Cancelling…' : 'Cancel Parcel'}
         </button>
       )}
     </div>

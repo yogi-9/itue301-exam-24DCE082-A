@@ -1,72 +1,40 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import ParcelCard from '../components/ParcelCard';
+import SkeletonList from '../components/SkeletonList';
+import useApiFetch from '../hooks/useApiFetch';
+import { fetchMyParcels, cancelParcel } from '../api/services';
+import { printRequestTimings } from '../api/perf';
 
 const STATUS_OPTIONS = ['All', 'booked', 'in-transit', 'out-for-delivery', 'delivered', 'cancelled'];
 
 export default function MyParcelsPage() {
-  const { token, logout } = useAuth();
-  const navigate = useNavigate();
-
-  const [parcels, setParcels] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  // fetcher is stable; refetch() re-runs it (retry button + after cancel)
+  const { data, loading, error, refetch } = useApiFetch(fetchMyParcels);
   const [statusFilter, setStatusFilter] = useState('All');
+  const [cancelling, setCancelling] = useState(null); // parcel _id being cancelled
 
+  const parcels = Array.isArray(data) ? data : [];
+
+  // Print the measured latency table (screenshot evidence for Task 2)
+  // in an effect, after the request has actually finished.
   useEffect(() => {
-    setLoading(true);
-    setError('');
-    fetch(`${import.meta.env.VITE_API_URL}/api/parcels/my`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(async (res) => {
-        if (res.status === 401) {
-          logout();
-          navigate('/login');
-          return;
-        }
-        const data = await res.json();
-        if (!res.ok) {
-          setError(data.message || 'Failed to load parcels.');
-          return;
-        }
-        setParcels(data);
-      })
-      .catch(() => setError('Unable to load your parcels. Please try again.'))
-      .finally(() => setLoading(false));
-  }, []);
+    if (!loading && !error) printRequestTimings();
+  }, [loading, error]);
 
-  // Derived filter — no extra API call
   const filteredParcels =
-    statusFilter === 'All'
-      ? parcels
-      : parcels.filter((p) => p.status === statusFilter);
+    statusFilter === 'All' ? parcels : parcels.filter((p) => p.status === statusFilter);
 
   async function handleCancel(trackingId) {
     const parcel = parcels.find((p) => p.trackingId === trackingId);
     if (!parcel) return;
+    setCancelling(parcel._id);
     try {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL}/api/parcels/${parcel._id}/cancel`,
-        {
-          method: 'PATCH',
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        alert(data.message || 'Cancel failed');
-        return;
-      }
-      // Update that parcel in state — no full re-fetch
-      setParcels((prev) =>
-        prev.map((p) =>
-          p.trackingId === trackingId ? { ...p, ...data } : p
-        )
-      );
+      await cancelParcel(parcel._id);
+      refetch(); // re-fetch the fresh list from the server
     } catch {
-      alert('Network error while cancelling.');
+      window.alert('Could not cancel this parcel.');
+    } finally {
+      setCancelling(null);
     }
   }
 
@@ -88,14 +56,17 @@ export default function MyParcelsPage() {
           </select>
         </div>
 
-        {loading && <p style={styles.info}>Loading your parcels…</p>}
+        {loading && <SkeletonList count={3} />}
 
         {!loading && error && (
-          <div style={styles.error}>{error}</div>
+          <div style={styles.errorBox}>
+            <p style={styles.errorText}>{error}</p>
+            <button style={styles.retryBtn} onClick={refetch}>Retry</button>
+          </div>
         )}
 
         {!loading && !error && filteredParcels.length === 0 && (
-          <p style={styles.info}>No parcels found.</p>
+          <p style={styles.info}>No parcels found. Book your first one!</p>
         )}
 
         {!loading &&
@@ -110,6 +81,7 @@ export default function MyParcelsPage() {
               charge={parcel.charge}
               weight={parcel.weight}
               onCancel={handleCancel}
+              busy={cancelling === parcel._id}
             />
           ))}
       </div>
@@ -124,5 +96,7 @@ const styles = {
   title: { margin: 0, fontSize: '20px', color: '#111827' },
   filter: { padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '14px', backgroundColor: '#fff' },
   info: { color: '#6b7280', fontSize: '14px' },
-  error: { backgroundColor: '#fef2f2', color: '#dc2626', padding: '12px', borderRadius: '8px', border: '1px solid #fecaca', fontSize: '14px' },
+  errorBox: { backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '16px', textAlign: 'center' },
+  errorText: { color: '#dc2626', fontSize: '14px', margin: '0 0 12px' },
+  retryBtn: { backgroundColor: '#1e40af', color: '#fff', border: 'none', borderRadius: '6px', padding: '8px 20px', fontWeight: '600', cursor: 'pointer', fontSize: '13px' },
 };
