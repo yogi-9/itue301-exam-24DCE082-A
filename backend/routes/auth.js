@@ -63,7 +63,8 @@ router.post('/login', async (req, res, next) => {
       return res.status(400).json({ message: 'Email and password are required' });
     }
 
-    const user = await Customer.findOne({ email: String(email).toLowerCase().trim() });
+    // named static — normalized email lookup, selects the hash for bcrypt
+    const user = await Customer.findByEmail(email);
     // same error for unknown email and wrong password (no account enumeration)
     if (!user || !(await bcrypt.compare(String(password), user.password))) {
       return res.status(401).json({ message: 'Invalid email or password' });

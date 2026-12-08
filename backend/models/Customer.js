@@ -13,7 +13,7 @@ const customerSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Email is required'],
       unique: true,
-      lowercase: true,
+      lowercase: true,   // stored normalized: Foo@Bar.com == foo@bar.com
       trim: true,
       match: [/^\S+@\S+\.\S+$/, 'Email is not valid'],
     },
@@ -22,6 +22,7 @@ const customerSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Password is required'],
       minlength: [6, 'Password must be at least 6 characters'],
+      select: false,     // excluded from every query unless explicitly requested
     },
     phone: {
       type: String,
@@ -31,11 +32,26 @@ const customerSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['customer', 'agent'],
+      enum: { values: ['customer', 'agent'], message: 'role must be customer or agent' },
       default: 'customer',
     },
   },
-  { timestamps: true }
+  {
+    timestamps: true,
+    strict: true,
+  }
 );
+
+// one account per phone as well (registration route already checks email)
+customerSchema.index({ phone: 1 }, { unique: true });
+
+/* ---------- statics: named queries ---------- */
+customerSchema.statics.findByEmail = function (email) {
+  // password must be explicitly selected for bcrypt.compare
+  return this.findOne({ email: String(email).toLowerCase().trim() }).select('+password');
+};
+customerSchema.statics.findAgents = function () {
+  return this.find({ role: 'agent' }).select('name email phone');
+};
 
 export default mongoose.model('Customer', customerSchema);

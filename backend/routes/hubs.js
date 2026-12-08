@@ -52,7 +52,11 @@ router.patch('/:id', requireAuth, requireRole('agent'), async (req, res, next) =
     if (typeof isOperational !== 'boolean') {
       return res.status(400).json({ message: 'isOperational must be true or false' });
     }
-    const hub = await Hub.findByIdAndUpdate(req.params.id, { isOperational }, { new: true }).lean();
+    const hub = await Hub.findByIdAndUpdate(
+      req.params.id,
+      { isOperational },
+      { new: true, runValidators: true }
+    ).lean();
     if (!hub) return res.status(404).json({ message: 'Hub not found' });
 
     const invalidated = cacheInvalidate(CACHE_KEY);

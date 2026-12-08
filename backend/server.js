@@ -19,7 +19,9 @@ registerSmsListener();
 
 // ---- middleware pipeline (order matters) ------------------------------
 app.use(helmet());                      // security headers
-app.use(cors({ origin: (process.env.CORS_ORIGIN || 'http://localhost:5173').split(',') }));
+app.use(cors({
+  origin: (process.env.CORS_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173').split(','),
+}));
 app.use(express.json({ limit: '10kb' })); // body parsing + payload cap
 app.use(rateLimit({
   windowMs: 60_000,

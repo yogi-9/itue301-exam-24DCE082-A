@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import Parcel, { nextStatusOf } from '../models/Parcel.js';
+import Parcel from '../models/Parcel.js';
 import Hub from '../models/Hub.js';
 import Customer from '../models/Customer.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -119,10 +119,11 @@ router.patch('/:id/cancel', requireAuth, async (req, res, next) => {
     const parcel = await Parcel.findById(req.params.id);
     if (!parcel) return res.status(404).json({ message: 'Parcel not found' });
 
-    const isOwner = String(parcel.customer) === String(req.user.id);
-    if (!isOwner) return res.status(403).json({ message: 'You can only cancel your own parcels' });
-
-    if (parcel.status !== 'booked') {
+    // business rule lives on the model itself
+    if (!parcel.canBeCancelledBy(req.user.id)) {
+      if (!parcel.isOwnedBy(req.user.id)) {
+        return res.status(403).json({ message: 'You can only cancel your own parcels' });
+      }
       return res.status(409).json({
         message: `Cannot cancel a parcel that is already '${parcel.status}'`,
       });
@@ -155,13 +156,12 @@ router.patch('/:id/status', requireAuth, requireRole('agent'), validateStatusUpd
     if (req.valid.status === 'cancelled') {
       return res.status(400).json({ message: 'Agents cancel via a separate workflow; this endpoint only advances the pipeline' });
     }
-    const expectedNext = nextStatusOf(parcel.status);
-    if (parcel.status === 'delivered' || parcel.status === 'cancelled') {
+    if (parcel.isTerminal) {
       return res.status(409).json({ message: `Parcel is already terminal ('${parcel.status}')` });
     }
-    if (req.valid.status !== expectedNext) {
+    if (!parcel.canAdvanceTo(req.valid.status)) {
       return res.status(409).json({
-        message: `Invalid transition: '${parcel.status}' can only move to '${expectedNext}'`,
+        message: `Invalid transition: '${parcel.status}' can only move to '${parcel.nextStatus()}'`,
       });
     }
 
