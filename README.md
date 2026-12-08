@@ -28,6 +28,51 @@ Never commit real `.env` values.
 
 ---
 
+## Task 3 — Express REST API
+
+### Middleware pipeline (order matters)
+
+`helmet` → `cors` → `express.json` (10kb cap) → `rate-limit` (120/min/IP) → `logger` → routes → `404 handler` → `error handler`
+
+### Endpoints
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | /api/auth/register | public | Create account (bcrypt, 10 rounds) |
+| POST | /api/auth/login | public | Returns `{ user, token }` (JWT 1h, payload `{userId, role}`) |
+| GET | /api/auth/me | Bearer | Current user |
+| GET | /api/hubs | public | Hub list (60s cache, `X-Cache` header) |
+| GET | /api/hubs/:id | public | One hub |
+| PATCH | /api/hubs/:id | agent | Toggle operational, invalidates cache |
+| POST | /api/parcels | customer/agent | Book parcel (charge computed server-side) |
+| GET | /api/parcels/my | customer/agent | Own parcels |
+| GET | /api/parcels/agent | agent | All parcels (optional `?status=` filter) |
+| GET | /api/parcels/:id | owner/agent | One parcel |
+| PATCH | /api/parcels/:id/cancel | owner | Cancel while still `booked` |
+| PATCH | /api/parcels/:id/status | agent | Advance one pipeline step only |
+| GET | /api/health | public | Liveness |
+
+### Verified behaviour (live tests, 2026-12-08)
+
+| Rule | Result |
+|---|---|
+| No token → /api/parcels/my | 401 |
+| weight 40 kg rejected | 400 |
+| Customer hits agent endpoint | 403 |
+| Status jump booked→delivered | 409 |
+| Pipeline booked→in-transit→out-for-delivery→delivered | 200, 200, 200 |
+| Move status after delivered | 409 |
+| Agent cancels another user's parcel | 403 |
+| Express 3 kg charge | ₹165 ((50+60)×1.5) |
+| SMS listener | queued before response, sent after 2s delay |
+
+### Seeded accounts (`npm run seed`)
+
+- agent: `agent@swift.test` / `agent123`
+- customer: `cust@swift.test` / `cust123`
+
+---
+
 ## Task 2 — Measured performance
 
 ### Bundle size: before vs after lazy loading `AgentPanel`
@@ -52,17 +97,24 @@ Numbers to be filled after the backend (Task 3) is running:
 
 | # | Endpoint | Status | Time (ms) |
 |---|---|---|---|
-| 1 | GET /api/parcels/my | 200 | _fill after Task 3_ |
-| 2 | GET /api/parcels/my | 200 | _fill after Task 3_ |
-| 3 | GET /api/parcels/my | 200 | _fill after Task 3_ |
+| 1 | GET /api/parcels/my | 200 | 6.3 |
+| 2 | GET /api/parcels/my | 200 | 4.6 |
+| 3 | GET /api/parcels/my | 200 | 3.4 |
+
+(Measured with the Task 3 backend live, local MongoDB, single signed-in customer.)
 
 ### Cache timing (GET `/api/hubs`) — Task 5
 
 | # | Endpoint | Cache | Time (ms) |
 |---|---|---|---|
-| 1 | GET /api/hubs | MISS | _fill in Task 5_ |
-| 2 | GET /api/hubs | HIT | _fill in Task 5_ |
-| 3 | GET /api/hubs | MISS (after invalidation) | _fill in Task 5_ |
+| 1 | GET /api/hubs | MISS | 3.8 |
+| 2 | GET /api/hubs | HIT | 1.7 |
+| 3 | GET /api/hubs | HIT | 1.5 |
+| 4 | GET /api/hubs | MISS (after PATCH invalidation) | 2.9 |
+| 5 | GET /api/hubs | HIT | 1.8 |
+
+(`X-Cache: HIT|MISS` response header confirms each row; the 60s TTL and
+invalidation-on-PATCH are implemented in `backend/cache/memoryCache.js`.)
 
 ---
 
