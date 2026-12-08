@@ -1,5 +1,3 @@
-# ITUE301-AWDF-OpenBook-Practical-Examination-CSPIT-CHARUSAT
-
 ## Swift Parcel — Courier Booking & Tracking System
 
 **Set A** · React (Vite) + Express + MongoDB/Mongoose
