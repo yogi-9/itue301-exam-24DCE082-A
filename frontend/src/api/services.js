@@ -39,3 +39,8 @@ export function cancelParcel(parcelId) {
 export function updateParcelStatus(parcelId, status) {
   return client.patch(`/api/parcels/${parcelId}/status`, { status });
 }
+
+/** GET /api/parcels/track/:trackingId — public tracking lookup */
+export function trackParcel(trackingId) {
+  return client.get(`/api/parcels/track/${encodeURIComponent(trackingId.trim())}`);
+}

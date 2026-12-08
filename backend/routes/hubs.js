@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import Hub from '../models/Hub.js';
-import { requireAuth, } from '../middleware/auth.js';
+import { requireAuth } from '../middleware/auth.js';
 import { requireRole } from '../middleware/role.js';
 import { cacheGet, cacheSet, cacheInvalidate } from '../cache/memoryCache.js';
 
@@ -8,20 +8,23 @@ const router = Router();
 const CACHE_KEY = 'hubs:all';
 
 /**
- * GET /api/hubs — public, cached for 60s (Task 5's cache, wired here).
- * Header X-Cache: MISS|HIT on every response — measurement evidence.
+ * GET /api/hubs — public, cached for 60s (Task 5 cache).
+ * Response headers (measurement evidence):
+ *   X-Cache:        HIT | MISS
+ *   X-Cache-TTL-ms: milliseconds the cached copy has left (HIT only)
  */
 router.get('/', async (req, res, next) => {
   try {
-    const { hit, value } = cacheGet(CACHE_KEY);
+    const { hit, value, msRemaining } = cacheGet(CACHE_KEY);
+    res.set('X-Cache', hit ? 'HIT' : 'MISS');
+    if (hit) res.set('X-Cache-TTL-ms', String(msRemaining));
+
     if (hit) {
-      res.set('X-Cache', 'HIT');
       return res.json(value);
     }
 
     const hubs = await Hub.find({}).lean();
     cacheSet(CACHE_KEY, hubs); // default TTL 60s
-    res.set('X-Cache', 'MISS');
     return res.json(hubs);
   } catch (err) {
     return next(err);

@@ -7,7 +7,7 @@ const FIELDS = [
   { name: 'name', label: 'Full name', type: 'text', placeholder: 'John Doe', autoComplete: 'name' },
   { name: 'email', label: 'Email', type: 'email', placeholder: 'you@example.com', autoComplete: 'email' },
   { name: 'password', label: 'Password', type: 'password', placeholder: 'At least 6 characters', autoComplete: 'new-password' },
-  { name: 'phone', label: 'Mobile number', type: 'text', placeholder: '9876543210', autoComplete: 'tel' },
+  { name: 'phone', label: 'Mobile number', type: 'text', placeholder: '10 digits, starts 6-9', autoComplete: 'tel', pattern: '[6-9][0-9]{9}' },
 ];
 
 export default function RegisterPage() {
@@ -48,7 +48,7 @@ export default function RegisterPage() {
         {error && <div className="form-error" role="alert">{error}</div>}
 
         <form onSubmit={handleSubmit}>
-          {FIELDS.map(({ name, label, type, placeholder, autoComplete }) => (
+          {FIELDS.map(({ name, label, type, placeholder, autoComplete, pattern }) => (
             <div className="field" key={name}>
               <label htmlFor={name}>{label}</label>
               <input
@@ -61,6 +61,8 @@ export default function RegisterPage() {
                 required
                 autoComplete={autoComplete}
                 placeholder={placeholder}
+                pattern={pattern}
+                title={pattern ? '10-digit Indian mobile number, starting 6-9' : undefined}
               />
             </div>
           ))}

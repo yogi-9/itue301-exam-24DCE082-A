@@ -7,9 +7,11 @@ import { BoxIcon, ArrowRight } from '../components/icons';
 // Charge rule from the exam PDF:
 //   standard: 50 + 20 * weight  (rounded)
 //   express:  (50 + 20 * weight) * 1.5  (rounded)
+// Returns null for any weight the backend would reject (0.1–30 kg),
+// so the estimate can never show a price the server would refuse.
 function computeCharge(weight, serviceType) {
   const w = parseFloat(weight);
-  if (!w || w <= 0) return null;
+  if (!Number.isFinite(w) || w < 0.1 || w > 30) return null;
   const base = 50 + 20 * w;
   return Math.round(serviceType === 'express' ? base * 1.5 : base);
 }
@@ -166,7 +168,13 @@ export default function BookParcelPage() {
 
             <div className="charge-preview" aria-live="polite">
               <span>Estimated charge</span>
-              <b>{estimatedCharge !== null ? `₹${estimatedCharge}` : '—'}</b>
+              <b>
+                {estimatedCharge !== null
+                  ? `₹${estimatedCharge}`
+                  : parseFloat(form.weight) > 30
+                    ? 'Max 30 kg'
+                    : '—'}
+              </b>
             </div>
 
             <div style={{ marginTop: 18 }}>

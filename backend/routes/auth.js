@@ -34,12 +34,15 @@ router.post('/register', async (req, res, next) => {
     }
 
     const hash = await bcrypt.hash(String(password), 10);
+    // SECURITY: signup can NEVER mint an agent. Agents exist only via the
+    // seed script (or a future admin panel) — otherwise anyone could
+    // self-register and read every customer's parcels.
     const user = await Customer.create({
       name: String(name).trim(),
       email: String(email).toLowerCase().trim(),
       password: hash,
       phone: String(phone).trim(),
-      role: role === 'agent' ? 'agent' : 'customer',
+      role: 'customer',
     });
 
     return res.status(201).json({

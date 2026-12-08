@@ -11,11 +11,14 @@ import { notFound, errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/auth.js';
 import hubRoutes from './routes/hubs.js';
 import parcelRoutes from './routes/parcels.js';
+import adminRoutes from './routes/admin.js';
 
 import { registerSmsListener } from './events/smsListener.js';
+import { registerEventLog } from './events/eventLog.js';
 
 const app = express();
 registerSmsListener();
+registerEventLog();
 
 // ---- middleware pipeline (order matters) ------------------------------
 app.use(helmet());                      // security headers
@@ -36,6 +39,7 @@ app.use(logger);                      // request/response trace
 app.use('/api/auth', authRoutes);
 app.use('/api/hubs', hubRoutes);
 app.use('/api/parcels', parcelRoutes);
+app.use('/api', adminRoutes);
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok', uptime: process.uptime() }));
 

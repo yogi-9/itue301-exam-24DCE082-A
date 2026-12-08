@@ -33,6 +33,13 @@ router.post('/', requireAuth, requireRole('customer', 'agent'), validateBooking,
       return res.status(409).json({ message: `Hub ${hub.name} is currently non-operational` });
     }
 
+    // the booking customer must actually exist (a token can outlive a
+    // re-seeded database — never save a parcel with a dangling ref)
+    const owner = await Customer.findById(req.user.id).select('name phone');
+    if (!owner) {
+      return res.status(401).json({ message: 'Your account no longer exists. Please sign in again.' });
+    }
+
     const parcel = await Parcel.create({
       customer: req.user.id,
       originHub: hub._id,
@@ -43,11 +50,10 @@ router.post('/', requireAuth, requireRole('customer', 'agent'), validateBooking,
     });
 
     // Event-driven side effect — booking response does NOT wait for SMS
-    const { phone, name } = await ownerPhone(req.user.id);
     parcelBus.emit('parcel:booked', {
       trackingId: parcel.trackingId,
-      customerPhone: phone,
-      customerName: name,
+      customerPhone: owner.phone,
+      customerName: owner.name,
       destinationCity: parcel.destinationCity,
       charge: parcel.charge,
     });
@@ -87,6 +93,23 @@ router.get('/agent', requireAuth, requireRole('agent'), async (req, res, next) =
       .sort({ createdAt: -1 })
       .lean();
     return res.json(parcels);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/**
+ * GET /api/parcels/track/:trackingId — PUBLIC. Anyone with a tracking ID
+ * can see its pipeline status. No customer data, no charge, no ids leaked.
+ */
+router.get('/track/:trackingId', async (req, res, next) => {
+  try {
+    const parcel = await Parcel.findOne({ trackingId: req.params.trackingId })
+      .select('trackingId destinationCity serviceType status statusHistory updatedAt originHub')
+      .populate('originHub', 'name city')
+      .lean();
+    if (!parcel) return res.status(404).json({ message: 'No parcel found with that tracking ID' });
+    return res.json(parcel);
   } catch (err) {
     return next(err);
   }

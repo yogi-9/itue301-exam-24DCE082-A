@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { trackParcel } from '../api/services';
 import {
   TruckIcon, BoxIcon, BoltIcon, ShieldIcon, PinIcon,
   SearchIcon, ClockIcon, ArrowRight,
@@ -9,6 +11,32 @@ export default function LandingPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const signedInDest = user ? '/my-parcels' : '/login';
+
+  const [trackId, setTrackId] = useState('');
+  const [trackResult, setTrackResult] = useState(null); // {status, destinationCity, serviceType, originHub}
+  const [trackError, setTrackError] = useState('');
+  const [trackLoading, setTrackLoading] = useState(false);
+
+  async function handleTrack(e) {
+    e.preventDefault();
+    const id = trackId.trim();
+    if (!id) {
+      setTrackError('Enter the tracking ID from your booking (it starts with SWF).');
+      setTrackResult(null);
+      return;
+    }
+    setTrackError('');
+    setTrackResult(null);
+    setTrackLoading(true);
+    try {
+      const res = await trackParcel(id);
+      setTrackResult(res.data);
+    } catch (err) {
+      setTrackError(err.message);
+    } finally {
+      setTrackLoading(false);
+    }
+  }
 
   return (
     <main>
@@ -31,18 +59,34 @@ export default function LandingPage() {
             <div className="tracker-card">
               <h3>Track your parcel</h3>
               <p className="hint">Enter the tracking ID from your booking confirmation (e.g. SWF…)</p>
-              <form
-                className="tracker-input"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  navigate(signedInDest);
-                }}
-              >
-                <input placeholder="e.g. SWFMTZ2K4C7812" aria-label="Tracking ID" />
-                <button className="btn btn-primary" type="submit">
-                  <SearchIcon size={16} /> Track
+              <form className="tracker-input" onSubmit={handleTrack}>
+                <input
+                  value={trackId}
+                  onChange={(e) => setTrackId(e.target.value)}
+                  placeholder="e.g. SWFMTZ2K4C7812"
+                  aria-label="Tracking ID"
+                />
+                <button className="btn btn-primary" type="submit" disabled={trackLoading}>
+                  <SearchIcon size={16} /> {trackLoading ? 'Checking…' : 'Track'}
                 </button>
               </form>
+
+              {trackError && (
+                <p className="form-error" style={{ marginTop: 12, marginBottom: 0 }} role="alert">
+                  {trackError}
+                </p>
+              )}
+
+              {trackResult && (
+                <div className="form-success" style={{ marginTop: 12, marginBottom: 0 }} role="status">
+                  <strong>{trackResult.trackingId}</strong> is{' '}
+                  <strong style={{ textTransform: 'capitalize' }}>{trackResult.status}</strong> · heading to{' '}
+                  <strong>{trackResult.destinationCity}</strong>
+                  {trackResult.originHub?.name && <> via {trackResult.originHub.name}</>}
+                  {trackResult.serviceType === 'express' && ' · EXPRESS'}
+                </div>
+              )}
+
               <p className="tracker-note">
                 Sign in to see live status, history and delivery updates for all your parcels.
               </p>

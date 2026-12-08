@@ -15,6 +15,7 @@ export default function MyParcelsPage() {
   const { data, loading, error, refetch } = useApiFetch(fetchMyParcels);
   const [statusFilter, setStatusFilter] = useState('All');
   const [cancelling, setCancelling] = useState(null); // parcel _id being cancelled
+  const [cancelError, setCancelError] = useState('');
 
   const parcels = Array.isArray(data) ? data : [];
 
@@ -31,11 +32,12 @@ export default function MyParcelsPage() {
     const parcel = parcels.find((p) => p.trackingId === trackingId);
     if (!parcel) return;
     setCancelling(parcel._id);
+    setCancelError('');
     try {
       await cancelParcel(parcel._id);
       refetch(); // re-fetch the fresh list from the server
-    } catch {
-      window.alert('Could not cancel this parcel.');
+    } catch (err) {
+      setCancelError(err.message);
     } finally {
       setCancelling(null);
     }
@@ -62,6 +64,12 @@ export default function MyParcelsPage() {
             </button>
           ))}
         </div>
+
+        {cancelError && (
+          <div className="form-error" role="alert" style={{ marginTop: 0, marginBottom: 16 }}>
+            {cancelError}
+          </div>
+        )}
 
         {loading && <SkeletonList count={3} />}
 
