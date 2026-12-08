@@ -1,5 +1,6 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { TruckIcon } from './icons';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -11,35 +12,54 @@ export default function Navbar() {
   }
 
   return (
-    <nav style={styles.nav}>
-      <Link to="/" style={styles.brand}>🚚 Swift Parcel</Link>
-      <div style={styles.links}>
-        {user ? (
-          <>
-            <Link to="/book" style={styles.link}>Book</Link>
-            <Link to="/my-parcels" style={styles.link}>My Parcels</Link>
-            {user.role === 'agent' && (
-              <Link to="/agent" style={styles.link}>Agent Panel</Link>
-            )}
-            <span style={styles.name}>{user.name}</span>
-            <button style={styles.logoutBtn} onClick={handleLogout}>Logout</button>
-          </>
-        ) : (
-          <>
-            <Link to="/login" style={styles.link}>Login</Link>
-            <Link to="/register" style={styles.link}>Register</Link>
-          </>
-        )}
+    <header>
+      {/* red utility bar, royalmail.com style */}
+      <div className="utilbar">
+        <div className="container">
+          <span>🇮🇳 Delivering across 19,000+ pin codes</span>
+          <span>
+            <strong>24×7 support</strong> · 1800-000-0000
+          </span>
+        </div>
       </div>
-    </nav>
+
+      <nav className="nav">
+        <div className="container nav-inner">
+          <Link to="/" className="brand">
+            <span className="brand-badge">
+              <TruckIcon size={18} />
+            </span>
+            <span>
+              Swift Parcel
+              <small>Book · Track · Deliver</small>
+            </span>
+          </Link>
+
+          <div className="nav-links">
+            <NavLink to="/" end className="nav-link">Home</NavLink>
+            {user && <NavLink to="/book" className="nav-link">Book</NavLink>}
+            {user && <NavLink to="/my-parcels" className="nav-link">My Parcels</NavLink>}
+            {user?.role === 'agent' && <NavLink to="/agent" className="nav-link">Agent Panel</NavLink>}
+          </div>
+
+          <div className="nav-user">
+            {user ? (
+              <>
+                <span className="who">
+                  <b>{user.name}</b>
+                  {user.role}
+                </span>
+                <button className="btn btn-ghost btn-sm" onClick={handleLogout}>Sign out</button>
+              </>
+            ) : (
+              <>
+                <Link className="btn btn-ghost btn-sm" to="/login">Sign in</Link>
+                <Link className="btn btn-primary btn-sm" to="/register">Register</Link>
+              </>
+            )}
+          </div>
+        </div>
+      </nav>
+    </header>
   );
 }
-
-const styles = {
-  nav: { backgroundColor: '#1e40af', padding: '0 24px', height: '56px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' },
-  brand: { color: '#fff', fontWeight: '700', fontSize: '18px', textDecoration: 'none' },
-  links: { display: 'flex', alignItems: 'center', gap: '16px' },
-  link: { color: '#bfdbfe', textDecoration: 'none', fontSize: '14px', fontWeight: '500' },
-  name: { color: '#fff', fontSize: '13px' },
-  logoutBtn: { background: 'none', border: '1px solid #93c5fd', color: '#bfdbfe', padding: '4px 12px', borderRadius: '4px', cursor: 'pointer', fontSize: '13px' },
-};

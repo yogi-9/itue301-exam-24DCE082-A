@@ -4,10 +4,13 @@ import SkeletonList from '../components/SkeletonList';
 import useApiFetch from '../hooks/useApiFetch';
 import { fetchMyParcels, cancelParcel } from '../api/services';
 import { printRequestTimings } from '../api/perf';
+import { ListIcon, ArrowRight } from '../components/icons';
+import { useNavigate } from 'react-router-dom';
 
 const STATUS_OPTIONS = ['All', 'booked', 'in-transit', 'out-for-delivery', 'delivered', 'cancelled'];
 
 export default function MyParcelsPage() {
+  const navigate = useNavigate();
   // fetcher is stable; refetch() re-runs it (retry button + after cancel)
   const { data, loading, error, refetch } = useApiFetch(fetchMyParcels);
   const [statusFilter, setStatusFilter] = useState('All');
@@ -39,64 +42,73 @@ export default function MyParcelsPage() {
   }
 
   return (
-    <div style={styles.wrapper}>
-      <div style={styles.inner}>
-        <div style={styles.headerRow}>
-          <h2 style={styles.title}>📋 My Parcels</h2>
-          <select
-            style={styles.filter}
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            {STATUS_OPTIONS.map((s) => (
-              <option key={s} value={s}>
-                {s === 'All' ? 'All Statuses' : s}
-              </option>
-            ))}
-          </select>
+    <main className="page">
+      <div className="container-narrow">
+        <div className="page-head">
+          <div>
+            <h1>My parcels</h1>
+            <p>{parcels.length} shipment{parcels.length === 1 ? '' : 's'} · live status at every hub</p>
+          </div>
+        </div>
+
+        <div className="filter-pills" style={{ marginBottom: 20 }}>
+          {STATUS_OPTIONS.map((s) => (
+            <button
+              key={s}
+              className={`pill ${statusFilter === s ? 'active' : ''}`}
+              onClick={() => setStatusFilter(s)}
+            >
+              {s}
+            </button>
+          ))}
         </div>
 
         {loading && <SkeletonList count={3} />}
 
         {!loading && error && (
-          <div style={styles.errorBox}>
-            <p style={styles.errorText}>{error}</p>
-            <button style={styles.retryBtn} onClick={refetch}>Retry</button>
+          <div className="state-empty">
+            <div className="big">We couldn't load your parcels</div>
+            <div className="small" style={{ marginBottom: 14 }}>{error}</div>
+            <button className="retry-btn" onClick={refetch}>Try again</button>
           </div>
         )}
 
         {!loading && !error && filteredParcels.length === 0 && (
-          <p style={styles.info}>No parcels found. Book your first one!</p>
+          <div className="state-empty">
+            <div className="big"><ListIcon size={22} style={{ display: 'inline', verticalAlign: '-5px' }} /> Nothing here yet</div>
+            <div className="small">
+              {statusFilter !== 'All'
+                ? `No parcels with status "${statusFilter}".`
+                : 'Your booked parcels will appear here.'}
+            </div>
+            <button
+              className="btn btn-primary btn-sm"
+              style={{ marginTop: 18 }}
+              onClick={() => navigate('/book')}
+            >
+              Book your first parcel <ArrowRight />
+            </button>
+          </div>
         )}
 
-        {!loading &&
-          !error &&
-          filteredParcels.map((parcel) => (
-            <ParcelCard
-              key={parcel._id}
-              trackingId={parcel.trackingId}
-              destinationCity={parcel.destinationCity}
-              serviceType={parcel.serviceType}
-              status={parcel.status}
-              charge={parcel.charge}
-              weight={parcel.weight}
-              onCancel={handleCancel}
-              busy={cancelling === parcel._id}
-            />
-          ))}
+        {!loading && !error && filteredParcels.length > 0 && (
+          <div className="parcel-list">
+            {filteredParcels.map((parcel) => (
+              <ParcelCard
+                key={parcel._id}
+                trackingId={parcel.trackingId}
+                destinationCity={parcel.destinationCity}
+                serviceType={parcel.serviceType}
+                status={parcel.status}
+                charge={parcel.charge}
+                weight={parcel.weight}
+                onCancel={handleCancel}
+                busy={cancelling === parcel._id}
+              />
+            ))}
+          </div>
+        )}
       </div>
-    </div>
+    </main>
   );
 }
-
-const styles = {
-  wrapper: { minHeight: '100vh', backgroundColor: '#f3f4f6', padding: '32px 16px' },
-  inner: { maxWidth: '640px', margin: '0 auto' },
-  headerRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '12px' },
-  title: { margin: 0, fontSize: '20px', color: '#111827' },
-  filter: { padding: '8px 12px', border: '1px solid #d1d5db', borderRadius: '6px', fontSize: '14px', backgroundColor: '#fff' },
-  info: { color: '#6b7280', fontSize: '14px' },
-  errorBox: { backgroundColor: '#fef2f2', border: '1px solid #fecaca', borderRadius: '8px', padding: '16px', textAlign: 'center' },
-  errorText: { color: '#dc2626', fontSize: '14px', margin: '0 0 12px' },
-  retryBtn: { backgroundColor: '#1e40af', color: '#fff', border: 'none', borderRadius: '6px', padding: '8px 20px', fontWeight: '600', cursor: 'pointer', fontSize: '13px' },
-};
